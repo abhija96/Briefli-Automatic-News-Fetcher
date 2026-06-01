@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Briefli News Importer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0c0d10;
+    --surface:  #13151a;
+    --card:     #1a1d25;
+    --border:   #2a2e3d;
+    --accent:   #5b6ef5;
+    --accent2:  #c084fc;
+    --green:    #34d399;
+    --red:      #f87171;
+    --amber:    #fbbf24;
+    --text:     #e8eaf2;
+    --muted:    #6b7280;
+    --subtle:   #2f3344;
+    --r:        14px;
+    --r-sm:     8px;
+    --font-ui:  'Syne', sans-serif;
+    --font-body:'Lora', serif;
+    --font-mono:'DM Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Background grid ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  .wrapper { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 0 20px 60px; }
+
+  /* ── Header ── */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 0 28px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; box-shadow: 0 0 20px #5b6ef540;
+  }
+  .logo-text { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo-text span { color: var(--accent); }
+  .badge {
+    font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    padding: 3px 10px; border-radius: 20px;
+    background: #5b6ef520; color: var(--accent); border: 1px solid #5b6ef540;
+  }
+
+  /* ── Config Panel ── */
+  .config-panel {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 24px; margin-bottom: 24px;
+  }
+  .config-panel .full { grid-column: 1 / -1; }
+
+  label { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted); margin-bottom: 7px; }
+
+  input, select, textarea {
+    width: 100%; background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--r-sm); color: var(--text); font-family: var(--font-ui);
+    font-size: 13px; padding: 10px 14px; outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px #5b6ef520;
+  }
+  input[type="password"] { font-family: var(--font-mono); letter-spacing: 2px; }
+  select option { background: var(--card); }
+
+  .source-grid { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 8px; }
+  .source-chip {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 20px; cursor: pointer;
+    border: 1.5px solid var(--border); background: var(--card);
+    font-size: 12px; font-weight: 700; transition: all .18s; user-select: none;
+  }
+  .source-chip.active {
+    border-color: var(--accent); background: #5b6ef518; color: var(--accent);
+    box-shadow: 0 0 12px #5b6ef530;
+  }
+  .source-chip .dot { width: 7px; height: 7px; border-radius: 50%; }
+
+  /* ── Action bar ── */
+  .action-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; flex-wrap: wrap; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 22px; border-radius: var(--r-sm); border: none; cursor: pointer;
+    font-family: var(--font-ui); font-size: 13px; font-weight: 700;
+    letter-spacing: 0.2px; transition: all .2s; white-space: nowrap;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white; box-shadow: 0 4px 20px #5b6ef540;
+  }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 28px #5b6ef560; }
+  .btn-secondary {
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+  }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .btn-success {
+    background: #34d39920; border: 1px solid #34d39940; color: var(--green);
+  }
+  .btn-success:hover:not(:disabled) { background: #34d39930; }
+  .btn-danger { background: #f8717120; border: 1px solid #f8717140; color: var(--red); }
+  .btn-sm { padding: 7px 14px; font-size: 12px; }
+
+  .count-badge {
+    background: var(--accent); color: white; font-size: 11px; font-weight: 800;
+    padding: 2px 8px; border-radius: 20px; min-width: 22px; text-align: center;
+  }
+
+  /* ── Progress bar ── */
+  .progress-wrap { flex: 1; min-width: 200px; }
+  .progress-label { font-size: 11px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  .progress-track { height: 4px; background: var(--subtle); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .4s ease; }
+
+  /* ── Log ── */
+  .log-panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
+    padding: 14px 16px; margin-bottom: 24px; max-height: 120px; overflow-y: auto;
+    font-family: var(--font-mono); font-size: 11px; line-height: 1.7; display: none;
+  }
+  .log-panel.visible { display: block; }
+  .log-line { padding: 1px 0; }
+  .log-line.ok   { color: var(--green); }
+  .log-line.err  { color: var(--red); }
+  .log-line.info { color: var(--accent); }
+  .log-line.warn { color: var(--amber); }
+
+  /* ── Articles Grid ── */
+  .section-title {
+    font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .articles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+
+  /* ── Article card ── */
+  .article-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r);
+    overflow: hidden; transition: border-color .2s, transform .2s, box-shadow .2s;
+    position: relative;
+  }
+  .article-card:hover { border-color: #3a3e54; transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  .article-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 30px #5b6ef520; }
+  .article-card.processed { border-color: var(--green); }
+  .article-card.publishing { border-color: var(--amber); }
+  .article-card.published { border-color: var(--green); opacity: .7; }
+
+  .card-thumb {
+    width: 100%; height: 160px; object-fit: cover; display: block;
+    background: var(--subtle);
+  }
+  .card-thumb-placeholder {
+    width: 100%; height: 160px; background: var(--subtle);
+    display: flex; align-items: center; justify-content: center; font-size: 36px;
+  }
+
+  .card-body { padding: 16px; }
+  .card-source {
+    font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 6px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card-title { font-size: 14px; font-weight: 700; line-height: 1.4; margin-bottom: 8px; color: var(--text); }
+  .card-summary { font-size: 12px; color: var(--muted); line-height: 1.6; font-family: var(--font-body); }
+
+  .card-status {
+    position: absolute; top: 10px; right: 10px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 6px;
+  }
+  .status-raw    { background: #2a2e3d; color: var(--muted); }
+  .status-ai     { background: #5b6ef525; color: var(--accent); border: 1px solid #5b6ef540; }
+  .status-ready  { background: #34d39920; color: var(--green); border: 1px solid #34d39940; }
+  .status-live   { background: #34d39930; color: var(--green); border: 1px solid #34d399; }
+  .status-error  { background: #f8717120; color: var(--red); border: 1px solid #f8717140; }
+
+  /* Card tabs */
+  .card-tabs { border-top: 1px solid var(--border); }
+  .tab-nav { display: flex; border-bottom: 1px solid var(--border); }
+  .tab-btn {
+    flex: 1; padding: 8px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+    text-transform: uppercase; background: none; border: none; color: var(--muted);
+    cursor: pointer; transition: color .15s, background .15s; font-family: var(--font-ui);
+    position: relative;
+  }
+  .tab-btn.active { color: var(--accent); background: #5b6ef508; }
+  .tab-btn.active::after {
+    content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: var(--accent);
+  }
+  .tab-btn .check { font-size: 9px; margin-left: 3px; color: var(--green); }
+
+  .tab-pane { display: none; padding: 12px 14px; }
+  .tab-pane.active { display: block; }
+  .tab-content {
+    font-size: 12px; font-family: var(--font-body); color: var(--muted); line-height: 1.7;
+    max-height: 180px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .tab-content.has-content { color: var(--text); }
+
+  .tab-placeholder {
+    font-size: 11px; color: var(--muted); text-align: center; padding: 20px 0;
+    font-style: italic;
+  }
+
+  .card-actions { display: flex; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+
+  .card-select-btn {
+    position: absolute; top: 10px; left: 10px;
+    width: 24px; height: 24px; border-radius: 6px;
+    border: 1.5px solid var(--border); background: var(--card);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; transition: all .15s;
+  }
+  .article-card.selected .card-select-btn { background: var(--accent); border-color: var(--accent); color: white; }
+
+  /* Spinner */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center; padding: 80px 20px; color: var(--muted);
+    border: 1px dashed var(--border); border-radius: var(--r);
+  }
+  .empty-state .emoji { font-size: 48px; margin-bottom: 16px; }
+  .empty-state p { font-size: 14px; line-height: 1.6; }
+
+  /* Category select in card */
+  .card-cat-select {
+    background: var(--subtle); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-family: var(--font-ui); font-size: 11px; font-weight: 700;
+    padding: 4px 8px; cursor: pointer; outline: none;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px; z-index: 999;
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r-sm);
+    padding: 12px 18px; font-size: 13px; font-weight: 600;
+    box-shadow: 0 8px 32px rgba(0,0,0,.5);
+    transform: translateY(80px); opacity: 0; transition: all .3s;
+    max-width: 320px;
+  }
+  #toast.show { transform: none; opacity: 1; }
+  #toast.success { border-color: var(--green); color: var(--green); }
+  #toast.error   { border-color: var(--red);   color: var(--red);   }
+
+  /* Modal overlay */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,.7); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r);
+    width: 100%; max-width: 560px; max-height: 80vh; overflow-y: auto;
+    padding: 28px; box-shadow: 0 24px 64px rgba(0,0,0,.6);
+  }
+  .modal-title { font-size: 18px; font-weight: 800; margin-bottom: 20px; }
+  .field-group { margin-bottom: 16px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+  textarea { font-family: var(--font-body); font-size: 12px; line-height: 1.7; resize: vertical; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <div class="logo-text">Briefli <span>Importer</span></div>
+    </div>
+    <span class="badge">News Automation Tool</span>
+  </div>
+
+  <!-- CONFIG PANEL -->
+  <div class="config-panel">
+    <div class="field-group">
+      <label>Briefli API URL</label>
+      <input type="text" id="apiUrl" placeholder="http://localhost:3001/api" value="http://localhost:3001/api">
+    </div>
+    <div class="field-group">
+      <label>Admin Token (JWT)</label>
+      <input type="password" id="adminToken" placeholder="Paste your JWT token here…">
+    </div>
+    <div class="field-group">
+      <label>OpenAI API Key</label>
+      <input type="password" id="openaiKey" placeholder="sk-…">
+    </div>
+    <div class="field-group">
+      <label>Articles to fetch per source</label>
+      <select id="fetchCount">
+        <option value="5">5 articles</option>
+        <option value="10" selected>10 articles</option>
+        <option value="15">15 articles</option>
+        <option value="20">20 articles</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label>OpenAI Model</label>
+      <select id="aiModel">
+        <option value="gpt-4o-mini" selected>GPT-4o Mini (fast + cheap)</option>
+        <option value="gpt-4o">GPT-4o (best quality)</option>
+        <option value="gpt-3.5-turbo">GPT-3.5 Turbo (fastest)</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label>Default Category</label>
+      <select id="defaultCat">
+        <option value="geo">⚔️ Conflict</option>
+        <option value="pol">🏛️ Politics</option>
+        <option value="eco">💰 Economy</option>
+        <option value="cli">🌿 Climate</option>
+        <option value="sci">🔬 Science</option>
+      </select>
+    </div>
+    <div class="full">
+      <label>News Sources</label>
+      <div class="source-grid" id="sourceGrid"></div>
+    </div>
+  </div>
+
+  <!-- ACTION BAR -->
+  <div class="action-bar">
+    <button class="btn btn-primary" id="fetchBtn" onclick="fetchNews()">
+      <span class="spinner" id="fetchSpinner" style="display:none"></span>
+      <span>⬇ Fetch News</span>
+    </button>
+    <button class="btn btn-secondary" id="aiAllBtn" onclick="processAllWithAI()" disabled>
+      <span class="spinner" id="aiSpinner" style="display:none"></span>
+      <span>✦ AI Rewrite All</span>
+      <span class="count-badge" id="aiCount">0</span>
+    </button>
+    <button class="btn btn-success" id="publishAllBtn" onclick="publishSelected()" disabled>
+      <span>↑ Publish Selected</span>
+      <span class="count-badge" id="pubCount">0</span>
+    </button>
+    <button class="btn btn-danger btn-sm" onclick="clearAll()" id="clearBtn" style="display:none">✕ Clear</button>
+    <div class="progress-wrap" id="progressWrap" style="display:none">
+      <div class="progress-label" id="progressLabel">Processing…</div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="log-panel" id="logPanel"></div>
+
+  <!-- ARTICLES -->
+  <div class="section-title" id="sectionTitle" style="display:none">
+    Fetched Articles
+  </div>
+  <div class="articles-grid" id="articlesGrid"></div>
+
+  <div class="empty-state" id="emptyState">
+    <div class="emoji">📰</div>
+    <p>Configure your sources above and click <strong>Fetch News</strong><br>to pull the latest stories from around the world.</p>
+  </div>
+
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-title">✏️ Edit Article</div>
+    <div class="field-group"><label>Headline</label><input type="text" id="editTitle"></div>
+    <div class="field-group"><label>Summary (short)</label><textarea id="editSummary" rows="3"></textarea></div>
+    <div class="field-group"><label>Cover Image URL</label><input type="text" id="editImageUrl"></div>
+    <div class="field-group"><label>Deep Dive (full story)</label><textarea id="editDeepDive" rows="7"></textarea></div>
+    <div class="field-group"><label>ELI5 — Explain Like I'm 5</label><textarea id="editEli5" rows="4"></textarea></div>
+    <div class="field-group"><label>Fun Analogy</label><textarea id="editAnalogy" rows="3"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary btn-sm" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="saveModalEdits()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ── SOURCES ─────────────────────────────────────────────────── */
+const SOURCES = [
+  {
+    id: 'bbc',
+    name: 'BBC News',
+    emoji: '🇬🇧',
+    color: '#bb1919',
+    feeds: [
+      'https://feeds.bbci.co.uk/news/rss.xml',
+      'https://feeds.bbci.co.uk/news/world/rss.xml',
+    ]
+  },
+  {
+    id: 'cnn',
+    name: 'CNN',
+    emoji: '📺',
+    color: '#cc0000',
+    feeds: [
+      'https://rss.cnn.com/rss/edition.rss',
+      'https://rss.cnn.com/rss/edition_world.rss',
+    ]
+  },
+  {
+    id: 'toi',
+    name: 'Times of India',
+    emoji: '🇮🇳',
+    color: '#d4500a',
+    feeds: [
+      'https://timesofindia.indiatimes.com/rssfeedstopstories.cms',
+      'https://timesofindia.indiatimes.com/rssfeeds/296589292.cms',
+    ]
+  },
+  {
+    id: 'hindu',
+    name: 'The Hindu',
+    emoji: '📰',
+    color: '#c8282a',
+    feeds: [
+      'https://www.thehindu.com/news/feeder/default.rss',
+      'https://www.thehindu.com/news/international/feeder/default.rss',
+    ]
+  },
+  {
+    id: 'guardian',
+    name: 'The Guardian',
+    emoji: '🌍',
+    color: '#005689',
+    feeds: [
+      'https://www.theguardian.com/world/rss',
+      'https://www.theguardian.com/politics/rss',
+    ]
+  },
+  {
+    id: 'reuters',
+    name: 'Reuters',
+    emoji: '📡',
+    color: '#ff5733',
+    feeds: [
+      'https://feeds.reuters.com/Reuters/worldNews',
+      'https://feeds.reuters.com/reuters/businessNews',
+    ]
+  },
+];
+
+/* ── STATE ───────────────────────────────────────────────────── */
+let articles = [];       // { id, source, title, summary, imageUrl, deepDive, eli5, analogy, link, status, category }
+let selected = new Set();
+let editIdx  = -1;
+
+const CAT_META = {
+  geo: { label: 'Conflict',  emoji: '⚔️' },
+  pol: { label: 'Politics',  emoji: '🏛️' },
+  eco: { label: 'Economy',   emoji: '💰' },
+  cli: { label: 'Climate',   emoji: '🌿' },
+  sci: { label: 'Science',   emoji: '🔬' },
+};
+
+/* ── INIT ────────────────────────────────────────────────────── */
+(function init() {
+  const sg = document.getElementById('sourceGrid');
+  SOURCES.forEach(src => {
+    const chip = document.createElement('div');
+    chip.className = 'source-chip active';
+    chip.dataset.id = src.id;
+    chip.innerHTML = `<span class="dot" style="background:${src.color}"></span>${src.emoji} ${src.name}`;
+    chip.onclick = () => { chip.classList.toggle('active'); };
+    sg.appendChild(chip);
+  });
+
+  // Restore saved config
+  ['apiUrl','adminToken','openaiKey'].forEach(k => {
+    const saved = localStorage.getItem('brf_' + k);
+    if (saved) document.getElementById(k).value = saved;
+  });
+  ['apiUrl','adminToken','openaiKey'].forEach(k => {
+    document.getElementById(k).addEventListener('input', e => {
+      localStorage.setItem('brf_' + k, e.target.value);
+    });
+  });
+})();
+
+/* ── LOGGING ─────────────────────────────────────────────────── */
+function log(msg, type = 'info') {
+  const panel = document.getElementById('logPanel');
+  panel.classList.add('visible');
+  const line = document.createElement('div');
+  line.className = `log-line ${type}`;
+  const ts = new Date().toLocaleTimeString();
+  line.textContent = `[${ts}] ${msg}`;
+  panel.appendChild(line);
+  panel.scrollTop = panel.scrollHeight;
+}
+
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `show ${type}`;
+  setTimeout(() => el.className = '', 3000);
+}
+
+/* ── PROGRESS ────────────────────────────────────────────────── */
+function setProgress(done, total, label) {
+  document.getElementById('progressWrap').style.display = total > 0 ? 'block' : 'none';
+  document.getElementById('progressLabel').textContent = label || `${done} / ${total}`;
+  document.getElementById('progressFill').style.width = total > 0 ? `${Math.round(done/total*100)}%` : '0%';
+}
+
+/* ── RSS FETCHING ────────────────────────────────────────────── */
+
+/* Manual timeout — avoids AbortSignal.timeout() which can't be cloned
+   through some proxy postMessage implementations */
+function makeTimeoutSignal(ms) {
+  const ctrl = new AbortController();
+  setTimeout(() => ctrl.abort(), ms);
+  return ctrl.signal;
+}
+
+/* Strategy 1: rss2json — returns pre-parsed JSON, most reliable */
+async function fetchViaRss2Json(feedUrl) {
+  const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedUrl)}&count=20`;
+  const res = await fetch(api, { signal: makeTimeoutSignal(14000) });
+  if (!res.ok) throw new Error(`rss2json HTTP ${res.status}`);
+  const data = await res.json();
+  if (data.status !== 'ok') throw new Error(`rss2json: ${data.message || 'bad status'}`);
+  return (data.items || []).map(item => ({
+    title:    (item.title || '').trim(),
+    summary:  (item.description || item.content || '')
+                .replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 400),
+    link:     item.link || item.guid || '',
+    imageUrl: (item.enclosure && item.enclosure.link) || item.thumbnail || extractImgSrc(item.description || '') || '',
+  })).filter(i => i.title.length > 15);
+}
+
+/* Strategy 2: raw XML via CORS proxies */
+const RAW_PROXIES = [
+  url => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
+  url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+  url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+];
+
+async function fetchViaProxy(feedUrl) {
+  for (let i = 0; i < RAW_PROXIES.length; i++) {
+    const proxyUrl = RAW_PROXIES[i](feedUrl);
+    try {
+      const res = await fetch(proxyUrl, { signal: makeTimeoutSignal(14000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      let xml;
+      try {
+        const parsed = JSON.parse(text);
+        xml = parsed.contents || parsed.data || text;
+      } catch(e2) { xml = text; }
+      if (!xml || xml.trim().length < 100) throw new Error('Empty response');
+      const items = parseRSS(xml);
+      if (items.length > 0) return items;
+      throw new Error('No items parsed');
+    } catch (e) {
+      if (i < RAW_PROXIES.length - 1) {
+        log('  proxy ' + (i+1) + ' failed (' + e.message + '), trying next…', 'warn');
+      } else {
+        throw e;
+      }
+    }
+  }
+  return [];
+}
+
+async function fetchRSS(url) {
+  const domain = url.split('/')[2] || url;
+  try {
+    const items = await fetchViaRss2Json(url);
+    if (items.length > 0) {
+      log('  ↳ ' + domain + ' via rss2json: ' + items.length + ' items', 'info');
+      return items;
+    }
+  } catch (e) {
+    log('  rss2json failed for ' + domain + ': ' + e.message, 'warn');
+  }
+  try {
+    const items = await fetchViaProxy(url);
+    log('  ↳ ' + domain + ' via proxy: ' + items.length + ' items', 'info');
+    return items;
+  } catch (e) {
+    log('RSS fetch failed for ' + url + ': ' + e.message, 'err');
+    return [];
+  }
+}
+
+function extractImgSrc(html) {
+  const m = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+  return m ? m[1] : '';
+}
+
+function parseRSS(xml) {
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xml, 'text/xml');
+    const items = doc.querySelectorAll('item');
+    const entries = [];
+    items.forEach(item => {
+      const get = (tag) => item.querySelector(tag)?.textContent?.trim() || '';
+      const getAttr = (tag, attr) => item.querySelector(tag)?.getAttribute(attr) || '';
+
+      const title   = get('title').replace(/<!\[CDATA\[(.*?)\]\]>/s, '$1');
+      const summary = (get('description') || get('summary'))
+        .replace(/<!\[CDATA\[(.*?)\]\]>/s, '$1')
+        .replace(/<[^>]+>/g, '')
+        .trim()
+        .slice(0, 400);
+      const link    = get('link') || get('guid');
+
+      // Try multiple image sources
+      let imageUrl = getAttr('media\\:content','url') ||
+                     getAttr('media\\:thumbnail','url') ||
+                     getAttr('enclosure','url') ||
+                     item.querySelector('[url]')?.getAttribute('url') || '';
+
+      // Fallback: extract from description HTML
+      if (!imageUrl) {
+        const imgMatch = (get('description') || '').match(/<img[^>]+src=["']([^"']+)["']/i);
+        if (imgMatch) imageUrl = imgMatch[1];
+      }
+
+      if (title && title.length > 15) {
+        entries.push({ title, summary, link, imageUrl });
+      }
+    });
+    return entries;
+  } catch (e) {
+    log(`RSS parse error: ${e.message}`, 'err');
+    return [];
+  }
+}
+
+/* ── MAIN FETCH ──────────────────────────────────────────────── */
+async function fetchNews() {
+  const activeSources = [...document.querySelectorAll('.source-chip.active')].map(c => c.dataset.id);
+  if (!activeSources.length) { toast('Select at least one source', 'error'); return; }
+
+  const count = parseInt(document.getElementById('fetchCount').value);
+  const fetchBtn = document.getElementById('fetchBtn');
+  const spinner  = document.getElementById('fetchSpinner');
+
+  fetchBtn.disabled = true;
+  spinner.style.display = 'inline-block';
+  document.getElementById('logPanel').innerHTML = '';
+  log(`Fetching up to ${count} articles per source from ${activeSources.length} source(s)…`);
+
+  const newArticles = [];
+  let done = 0;
+
+  for (const srcId of activeSources) {
+    const src = SOURCES.find(s => s.id === srcId);
+    log(`📡 Fetching ${src.name}…`);
+    setProgress(done, activeSources.length, `Fetching ${src.name}…`);
+
+    let items = [];
+    for (const feed of src.feeds) {
+      const batch = await fetchRSS(feed);
+      items.push(...batch);
+    }
+
+    // Deduplicate by title
+    const seen = new Set();
+    const unique = items.filter(i => {
+      const k = i.title.toLowerCase().slice(0, 60);
+      if (seen.has(k)) return false;
+      seen.add(k); return true;
+    });
+
+    const picked = unique.slice(0, count);
+    log(`✓ ${src.name}: got ${picked.length} articles`, 'ok');
+
+    picked.forEach((item, idx) => {
+      newArticles.push({
+        id:        `${srcId}_${Date.now()}_${idx}`,
+        source:    src.name,
+        sourceId:  srcId,
+        sourceColor: src.color,
+        title:     item.title,
+        summary:   item.summary || 'No summary available.',
+        imageUrl:  item.imageUrl || '',
+        deepDive:  '',
+        eli5:      '',
+        analogy:   '',
+        link:      item.link,
+        status:    'raw',
+        category:  document.getElementById('defaultCat').value,
+      });
+    });
+
+    done++;
+  }
+
+  setProgress(done, activeSources.length, 'Done!');
+  articles = [...newArticles, ...articles];
+
+  fetchBtn.disabled = false;
+  spinner.style.display = 'none';
+  renderArticles();
+  updateCounts();
+  log(`✅ Total: ${newArticles.length} articles fetched`, 'ok');
+  toast(`Fetched ${newArticles.length} articles`);
+}
+
+/* ── AI PROCESSING ───────────────────────────────────────────── */
+const AI_PROMPT = (article) => `You are a journalist at a modern digital news outlet. Your writing is clear, vivid, human, and intelligent — never robotic or AI-sounding.
+
+Given this news article:
+TITLE: ${article.title}
+SUMMARY: ${article.summary}
+LINK: ${article.link}
+
+Write ALL of the following. Use EXACTLY these section headers:
+
+HEADLINE:
+(A punchy, human headline. Keep apostrophes as ' not HTML entities. Max 120 chars.)
+
+SUMMARY:
+(2-3 sentences, conversational but informative. A reader should immediately understand what happened and why it matters. Max 300 chars.)
+
+DEEP_DIVE:
+(Full story, 4-6 paragraphs. Use natural journalistic prose. Include context, implications, and human angle. NO bullet points. Each paragraph separated by blank line. Min 300 words.)
+
+ELI5:
+(Explain Like I'm 5: 2-3 sentences a 5-year-old would understand. Use a simple real-world metaphor.)
+
+ANALOGY:
+(One vivid, fun analogy in a single sentence starting with "It is like…")
+
+Rules:
+- Write as a human journalist, not an AI assistant
+- Never use phrases like "In conclusion", "It is important to note", "As we can see"
+- Vary sentence length — mix short punchy sentences with longer flowing ones
+- Use active voice
+- Keep apostrophes as plain ' characters`;
+
+async function processWithAI(idx) {
+  const openaiKey = document.getElementById('openaiKey').value.trim();
+  if (!openaiKey) { toast('Add your OpenAI API key first', 'error'); return; }
+
+  const art = articles[idx];
+  art.status = 'processing';
+  renderCard(idx);
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${openaiKey}`,
+      },
+      body: JSON.stringify({
+        model: document.getElementById('aiModel').value,
+        max_tokens: 1800,
+        temperature: 0.75,
+        messages: [{ role: 'user', content: AI_PROMPT(art) }],
+      }),
+    });
+
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.error?.message || `OpenAI ${res.status}`);
+    }
+
+    const data = await res.json();
+    const text = data.choices[0].message.content;
+    parseAIResponse(idx, text);
+    art.status = 'ready';
+    log(`✦ AI processed: "${art.title.slice(0, 60)}…"`, 'ok');
+
+  } catch (e) {
+    art.status = 'error';
+    log(`✗ AI error for "${art.title.slice(0, 40)}": ${e.message}`, 'err');
+  }
+
+  renderCard(idx);
+  updateCounts();
+}
+
+function parseAIResponse(idx, text) {
+  const art = articles[idx];
+  const section = (key) => {
+    const re = new RegExp(`${key}:\\s*([\\s\\S]*?)(?=\\n[A-Z_]+:|$)`, 'i');
+    const m = text.match(re);
+    return m ? m[1].trim() : '';
+  };
+
+  const headline = section('HEADLINE');
+  const summary  = section('SUMMARY');
+  const deepDive = section('DEEP_DIVE');
+  const eli5     = section('ELI5');
+  const analogy  = section('ANALOGY');
+
+  if (headline) art.title   = headline;
+  if (summary)  art.summary = summary;
+  if (deepDive) art.deepDive = deepDive;
+  if (eli5)     art.eli5    = eli5;
+  if (analogy)  art.analogy = analogy;
+}
+
+async function processAllWithAI() {
+  const openaiKey = document.getElementById('openaiKey').value.trim();
+  if (!openaiKey) { toast('Add your OpenAI API key first', 'error'); return; }
+
+  const toProcess = articles.filter(a => a.status === 'raw');
+  if (!toProcess.length) { toast('No raw articles to process', 'error'); return; }
+
+  document.getElementById('aiAllBtn').disabled = true;
+  document.getElementById('aiSpinner').style.display = 'inline-block';
+
+  let done = 0;
+  for (let i = 0; i < articles.length; i++) {
+    if (articles[i].status !== 'raw') continue;
+    setProgress(done, toProcess.length, `AI rewriting ${done + 1} / ${toProcess.length}…`);
+    await processWithAI(i);
+    done++;
+    // Small delay to avoid rate limits
+    await sleep(600);
+  }
+
+  setProgress(done, toProcess.length, 'AI rewrite complete!');
+  document.getElementById('aiAllBtn').disabled = false;
+  document.getElementById('aiSpinner').style.display = 'none';
+  updateCounts();
+  toast(`AI rewrote ${done} articles`);
+}
+
+/* ── PUBLISH ─────────────────────────────────────────────────── */
+async function publishOne(idx) {
+  const apiUrl = document.getElementById('apiUrl').value.trim().replace(/\/+$/, '');
+  const token  = document.getElementById('adminToken').value.trim();
+  if (!token) { toast('Paste your admin token first', 'error'); return; }
+
+  const art = articles[idx];
+  if (art.status !== 'ready') { toast('Run AI rewrite first', 'error'); return; }
+
+  art.status = 'publishing';
+  renderCard(idx);
+
+  const cat = CAT_META[art.category] || CAT_META.geo;
+
+  try {
+    const res = await fetch(`${apiUrl}/news`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        tag:          art.category,
+        tag_label:    cat.label,
+        emoji:        cat.emoji,
+        title:        art.title,
+        summary:      art.summary,
+        image_url:    art.imageUrl || '',
+        deep_dive:    art.deepDive || '',
+        eli5_text:    art.eli5    || '',
+        eli5_analogy: art.analogy || '',
+        published:    true,
+      }),
+    });
+
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.error || `HTTP ${res.status}`);
+    }
+
+    art.status = 'published';
+    log(`↑ Published: "${art.title.slice(0, 60)}…"`, 'ok');
+  } catch (e) {
+    art.status = 'ready'; // revert so they can retry
+    log(`✗ Publish failed: ${e.message}`, 'err');
+    toast(`Publish failed: ${e.message}`, 'error');
+  }
+
+  renderCard(idx);
+  updateCounts();
+}
+
+async function publishSelected() {
+  const toPublish = [...selected].filter(i => articles[i]?.status === 'ready');
+  if (!toPublish.length) { toast('Select some AI-processed articles first', 'error'); return; }
+
+  document.getElementById('publishAllBtn').disabled = true;
+  let done = 0;
+  for (const i of toPublish) {
+    setProgress(done, toPublish.length, `Publishing ${done + 1} / ${toPublish.length}…`);
+    await publishOne(i);
+    done++;
+    await sleep(300);
+  }
+  setProgress(done, toPublish.length, 'Publishing complete!');
+  document.getElementById('publishAllBtn').disabled = false;
+  selected.clear();
+  updateCounts();
+  toast(`Published ${done} articles to Briefli`);
+}
+
+/* ── RENDER ──────────────────────────────────────────────────── */
+function renderArticles() {
+  const grid = document.getElementById('articlesGrid');
+  const empty = document.getElementById('emptyState');
+  const title = document.getElementById('sectionTitle');
+  const clearBtn = document.getElementById('clearBtn');
+
+  grid.innerHTML = '';
+
+  if (!articles.length) {
+    empty.style.display = 'block';
+    title.style.display = 'none';
+    clearBtn.style.display = 'none';
+    return;
+  }
+
+  empty.style.display = 'none';
+  title.style.display = 'flex';
+  clearBtn.style.display = 'inline-flex';
+
+  articles.forEach((_, idx) => {
+    const el = buildCard(idx);
+    grid.appendChild(el);
+  });
+}
+
+function renderCard(idx) {
+  const grid = document.getElementById('articlesGrid');
+  const existing = grid.children[idx];
+  if (existing) {
+    const fresh = buildCard(idx);
+    grid.replaceChild(fresh, existing);
+  }
+}
+
+function buildCard(idx) {
+  const art = articles[idx];
+  const isSelected = selected.has(idx);
+
+  const card = document.createElement('div');
+  card.className = `article-card${isSelected ? ' selected' : ''} ${art.status === 'published' ? 'published' : ''}`;
+
+  const statusLabels = { raw: 'Raw', processing: 'AI…', ready: 'Ready', publishing: 'Publishing…', published: 'Live', error: 'Error' };
+  const statusClass  = { raw: 'raw', processing: 'ai', ready: 'ready', publishing: 'ai', published: 'live', error: 'error' };
+
+  const hasDeep    = !!art.deepDive;
+  const hasEli5    = !!art.eli5;
+  const hasAnalogy = !!art.analogy;
+
+  card.innerHTML = `
+    <button class="card-select-btn" onclick="toggleSelect(${idx})">
+      ${isSelected ? '✓' : ''}
+    </button>
+    ${art.imageUrl
+      ? `<img class="card-thumb" src="${art.imageUrl}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" alt="">`
+      : ''}
+    <div class="card-thumb-placeholder" style="display:${art.imageUrl ? 'none' : 'flex'}">📰</div>
+    <div class="card-status status-${statusClass[art.status] || 'raw'}">${statusLabels[art.status] || art.status}</div>
+
+    <div class="card-body">
+      <div class="card-source">
+        <span>
+          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${art.sourceColor};margin-right:5px"></span>
+          ${art.source}
+        </span>
+        <select class="card-cat-select" onchange="articles[${idx}].category=this.value">
+          ${Object.entries(CAT_META).map(([v,m]) => `<option value="${v}"${art.category===v?' selected':''}>${m.emoji} ${m.label}</option>`).join('')}
+        </select>
+      </div>
+      <div class="card-title">${escHtml(art.title)}</div>
+      <div class="card-summary">${escHtml(art.summary.slice(0, 140))}${art.summary.length > 140 ? '…' : ''}</div>
+    </div>
+
+    <div class="card-tabs">
+      <div class="tab-nav">
+        <button class="tab-btn active" onclick="switchTab(this,'tab-basic-${idx}')">Basics</button>
+        <button class="tab-btn" onclick="switchTab(this,'tab-deep-${idx}')">Deep Dive${hasDeep ? '<span class="check">✓</span>' : ''}</button>
+        <button class="tab-btn" onclick="switchTab(this,'tab-eli5-${idx}')">Simple${hasEli5 ? '<span class="check">✓</span>' : ''}</button>
+      </div>
+      <div class="tab-pane active" id="tab-basic-${idx}">
+        <div class="tab-content ${art.summary ? 'has-content' : ''}">${art.summary ? escHtml(art.summary) : '<div class="tab-placeholder">No summary yet</div>'}</div>
+      </div>
+      <div class="tab-pane" id="tab-deep-${idx}">
+        <div class="tab-content ${hasDeep ? 'has-content' : ''}">${hasDeep ? escHtml(art.deepDive) : '<div class="tab-placeholder">Run AI rewrite to generate Deep Dive content</div>'}</div>
+      </div>
+      <div class="tab-pane" id="tab-eli5-${idx}">
+        ${hasEli5 ? `<div class="tab-content has-content">${escHtml(art.eli5)}</div>` : ''}
+        ${hasAnalogy ? `<div class="tab-content has-content" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><em>🎯 ${escHtml(art.analogy)}</em></div>` : ''}
+        ${!hasEli5 && !hasAnalogy ? '<div class="tab-placeholder">Run AI rewrite to generate ELI5 content</div>' : ''}
+      </div>
+    </div>
+
+    <div class="card-actions">
+      ${art.status === 'raw'
+        ? `<button class="btn btn-secondary btn-sm" onclick="processWithAI(${idx})">✦ AI Rewrite</button>`
+        : ''}
+      ${art.status === 'ready'
+        ? `<button class="btn btn-success btn-sm" onclick="publishOne(${idx})">↑ Publish</button>`
+        : ''}
+      ${art.status === 'published'
+        ? `<span style="font-size:11px;color:var(--green);font-weight:700">✓ Published</span>`
+        : ''}
+      ${art.status === 'error'
+        ? `<button class="btn btn-danger btn-sm" onclick="processWithAI(${idx})">Retry AI</button>`
+        : ''}
+      <button class="btn btn-secondary btn-sm" onclick="openEdit(${idx})">✏ Edit</button>
+      <button class="btn btn-danger btn-sm" onclick="removeArticle(${idx})">✕</button>
+      ${art.link ? `<a href="${art.link}" target="_blank" style="margin-left:auto;font-size:10px;color:var(--muted);text-decoration:none;align-self:center;">↗ Source</a>` : ''}
+    </div>
+  `;
+
+  return card;
+}
+
+/* ── UI HELPERS ──────────────────────────────────────────────── */
+function switchTab(btn, paneId) {
+  const tabNav = btn.closest('.tab-nav');
+  tabNav.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const card = btn.closest('.article-card');
+  card.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  const pane = document.getElementById(paneId);
+  if (pane) pane.classList.add('active');
+}
+
+function toggleSelect(idx) {
+  if (selected.has(idx)) selected.delete(idx);
+  else selected.add(idx);
+  renderCard(idx);
+  updateCounts();
+}
+
+function updateCounts() {
+  const raw    = articles.filter(a => a.status === 'raw').length;
+  const ready  = articles.filter(a => a.status === 'ready').length;
+  const selReady = [...selected].filter(i => articles[i]?.status === 'ready').length;
+
+  document.getElementById('aiCount').textContent  = raw;
+  document.getElementById('pubCount').textContent = selReady || ready;
+  document.getElementById('aiAllBtn').disabled    = raw === 0;
+  document.getElementById('publishAllBtn').disabled = (selReady === 0 && ready === 0);
+}
+
+function removeArticle(idx) {
+  articles.splice(idx, 1);
+  selected.clear();
+  renderArticles();
+  updateCounts();
+}
+
+function clearAll() {
+  if (!confirm('Remove all fetched articles?')) return;
+  articles = [];
+  selected.clear();
+  renderArticles();
+  updateCounts();
+}
+
+/* ── EDIT MODAL ──────────────────────────────────────────────── */
+function openEdit(idx) {
+  editIdx = idx;
+  const art = articles[idx];
+  document.getElementById('editTitle').value    = art.title;
+  document.getElementById('editSummary').value  = art.summary;
+  document.getElementById('editImageUrl').value = art.imageUrl;
+  document.getElementById('editDeepDive').value = art.deepDive;
+  document.getElementById('editEli5').value     = art.eli5;
+  document.getElementById('editAnalogy').value  = art.analogy;
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('editModal').classList.remove('open');
+  editIdx = -1;
+}
+
+function saveModalEdits() {
+  if (editIdx < 0) return;
+  const art = articles[editIdx];
+  art.title    = document.getElementById('editTitle').value.trim();
+  art.summary  = document.getElementById('editSummary').value.trim();
+  art.imageUrl = document.getElementById('editImageUrl').value.trim();
+  art.deepDive = document.getElementById('editDeepDive').value.trim();
+  art.eli5     = document.getElementById('editEli5').value.trim();
+  art.analogy  = document.getElementById('editAnalogy').value.trim();
+  if (art.deepDive && art.eli5) art.status = 'ready';
+  closeModal();
+  renderCard(editIdx);
+  updateCounts();
+  toast('Article updated');
+}
+
+/* ── UTILS ───────────────────────────────────────────────────── */
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// Close modal on overlay click
+document.getElementById('editModal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+</script>
+</body>
+</html>
